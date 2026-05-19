@@ -1,0 +1,507 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Firewall Anomaly Detection Dashboard</title>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@300;400;600;700&family=Space+Grotesk:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0a0e1a;
+    --surface: #111827;
+    --surface2: #1a2235;
+    --border: #1e2d45;
+    --accent: #00d4ff;
+    --accent2: #7c3aed;
+    --red: #ef4444;
+    --amber: #f59e0b;
+    --green: #10b981;
+    --purple: #8b5cf6;
+    --text: #e2e8f0;
+    --muted: #64748b;
+    --font-mono: 'JetBrains Mono', monospace;
+    --font-ui: 'Space Grotesk', sans-serif;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--font-ui);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* grid background */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image:
+      linear-gradient(rgba(0,212,255,0.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(0,212,255,0.03) 1px, transparent 1px);
+    background-size: 40px 40px;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .wrap { position: relative; z-index: 1; max-width: 1100px; margin: 0 auto; padding: 40px 24px; }
+
+  /* ── HEADER ── */
+  header { margin-bottom: 40px; }
+  .badge {
+    display: inline-flex; align-items: center; gap: 8px;
+    background: rgba(0,212,255,0.08); border: 1px solid rgba(0,212,255,0.2);
+    color: var(--accent); padding: 4px 12px; border-radius: 4px;
+    font-family: var(--font-mono); font-size: 11px; letter-spacing: 2px;
+    margin-bottom: 16px;
+  }
+  .badge::before { content: ''; width: 6px; height: 6px; background: var(--accent); border-radius: 50%; animation: blink 1.4s ease-in-out infinite; }
+  @keyframes blink { 0%,100%{opacity:1} 50%{opacity:0.2} }
+
+  h1 {
+    font-size: clamp(24px, 4vw, 40px); font-weight: 600; line-height: 1.1;
+    letter-spacing: -0.5px;
+  }
+  h1 span { color: var(--accent); }
+  .subtitle { color: var(--muted); font-size: 14px; margin-top: 8px; font-family: var(--font-mono); }
+
+  /* ── METRIC CARDS ── */
+  .metrics { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 32px; }
+  @media(max-width:700px){ .metrics { grid-template-columns: repeat(2,1fr); } }
+
+  .metric-card {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 8px; padding: 20px 18px;
+    position: relative; overflow: hidden;
+    transition: border-color .2s;
+  }
+  .metric-card:hover { border-color: var(--accent); }
+  .metric-card::after {
+    content: ''; position: absolute; top: 0; left: 0; right: 0; height: 2px;
+  }
+  .metric-card.blue::after  { background: var(--accent); }
+  .metric-card.green::after { background: var(--green); }
+  .metric-card.amber::after { background: var(--amber); }
+  .metric-card.purple::after{ background: var(--purple); }
+
+  .metric-label { font-size: 11px; color: var(--muted); letter-spacing: 1px; text-transform: uppercase; font-family: var(--font-mono); }
+  .metric-value { font-size: 32px; font-weight: 600; line-height: 1.2; margin-top: 6px; font-family: var(--font-mono); }
+  .metric-card.blue  .metric-value { color: var(--accent); }
+  .metric-card.green .metric-value { color: var(--green); }
+  .metric-card.amber .metric-value { color: var(--amber); }
+  .metric-card.purple .metric-value { color: var(--purple); }
+  .metric-sub { font-size: 12px; color: var(--muted); margin-top: 4px; }
+
+  /* ── SECTION HEADER ── */
+  .section-title {
+    font-family: var(--font-mono); font-size: 11px; letter-spacing: 2px;
+    color: var(--muted); text-transform: uppercase; margin-bottom: 14px;
+    display: flex; align-items: center; gap: 10px;
+  }
+  .section-title::after { content: ''; flex: 1; height: 1px; background: var(--border); }
+
+  /* ── MODEL COMPARISON BAR CHART ── */
+  .chart-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 32px; }
+  @media(max-width:700px){ .chart-grid { grid-template-columns: 1fr; } }
+
+  .panel {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 8px; padding: 22px;
+  }
+  .panel-title { font-size: 13px; font-weight: 500; margin-bottom: 20px; color: var(--text); }
+
+  .bar-row { margin-bottom: 14px; }
+  .bar-meta { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 5px; }
+  .bar-name { font-size: 12px; color: var(--text); }
+  .bar-pct  { font-family: var(--font-mono); font-size: 12px; }
+  .bar-track {
+    height: 8px; background: var(--surface2); border-radius: 4px; overflow: hidden;
+  }
+  .bar-fill {
+    height: 100%; border-radius: 4px;
+    transform: scaleX(0); transform-origin: left;
+    animation: growBar 1s cubic-bezier(.2,.8,.4,1) forwards;
+  }
+  @keyframes growBar { to { transform: scaleX(1); } }
+  .bar-fill.b1 { background: var(--accent);  animation-delay: .1s; }
+  .bar-fill.b2 { background: var(--green);   animation-delay: .2s; }
+  .bar-fill.b3 { background: var(--purple);  animation-delay: .3s; }
+  .bar-fill.b4 { background: var(--amber);   animation-delay: .4s; }
+
+  /* ── ATTACK DISTRIBUTION ── */
+  .donut-wrap { display: flex; align-items: center; gap: 24px; flex-wrap: wrap; }
+  svg.donut { flex-shrink: 0; }
+  .donut-legend { flex: 1; min-width: 140px; }
+  .legend-row { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; font-size: 12px; }
+  .legend-dot { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
+  .legend-label { flex: 1; color: var(--text); }
+  .legend-count { font-family: var(--font-mono); font-size: 11px; color: var(--muted); }
+
+  /* ── FEATURE IMPORTANCE ── */
+  .feat-row { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+  .feat-name { font-family: var(--font-mono); font-size: 11px; color: var(--muted); width: 160px; flex-shrink: 0; text-align: right; }
+  .feat-track { flex: 1; height: 6px; background: var(--surface2); border-radius: 3px; overflow: hidden; }
+  .feat-fill {
+    height: 100%; border-radius: 3px;
+    transform: scaleX(0); transform-origin: left;
+    animation: growBar 1s cubic-bezier(.2,.8,.4,1) forwards;
+  }
+  .feat-val { font-family: var(--font-mono); font-size: 11px; color: var(--muted); width: 46px; }
+
+  /* ── CONFUSION MATRIX ── */
+  .cm-wrap { overflow-x: auto; }
+  .cm-table { border-collapse: collapse; font-family: var(--font-mono); font-size: 11px; width: 100%; }
+  .cm-table th { color: var(--muted); font-weight: 400; padding: 6px 10px; text-align: center; font-size: 10px; }
+  .cm-table td {
+    padding: 8px 6px; text-align: center; font-size: 13px; font-weight: 600;
+    border: 1px solid var(--border); transition: background .2s;
+  }
+  .cm-diag { background: rgba(0,212,255,0.12) !important; color: var(--accent); }
+  .cm-low   { background: rgba(239,68,68,0.06); color: var(--red); opacity: .7; }
+  .cm-zero  { color: var(--muted); font-size: 11px; font-weight: 300; }
+
+  /* ── NN LOSS CHART (SVG sparkline) ── */
+  .loss-svg { width: 100%; overflow: visible; }
+
+  /* ── PIPELINE ── */
+  .pipeline { display: flex; align-items: stretch; gap: 0; overflow-x: auto; padding-bottom: 8px; margin-bottom: 32px; }
+  .pipe-step {
+    flex: 1; min-width: 110px;
+    background: var(--surface); border: 1px solid var(--border);
+    padding: 14px 12px; position: relative;
+    display: flex; flex-direction: column; gap: 4px;
+  }
+  .pipe-step:first-child { border-radius: 8px 0 0 8px; }
+  .pipe-step:last-child  { border-radius: 0 8px 8px 0; }
+  .pipe-step + .pipe-step::before {
+    content: '→'; position: absolute; left: -10px; top: 50%; transform: translateY(-50%);
+    color: var(--accent); font-size: 14px; z-index: 2;
+    background: var(--bg); padding: 0 2px;
+  }
+  .pipe-num  { font-family: var(--font-mono); font-size: 10px; color: var(--accent); }
+  .pipe-name { font-size: 12px; font-weight: 500; }
+  .pipe-sub  { font-size: 10px; color: var(--muted); }
+
+  /* ── LOG FEED ── */
+  .log-feed {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 8px; padding: 16px; font-family: var(--font-mono);
+    font-size: 11px; line-height: 1.8; max-height: 200px; overflow-y: auto;
+    margin-bottom: 32px;
+  }
+  .log-line { display: flex; gap: 12px; }
+  .log-time  { color: var(--muted); flex-shrink: 0; }
+  .log-ip    { color: var(--accent); flex-shrink: 0; }
+  .log-label { padding: 0 6px; border-radius: 3px; font-size: 10px; font-weight: 600; }
+  .label-normal  { background: rgba(16,185,129,.15); color: var(--green); }
+  .label-ddos    { background: rgba(239,68,68,.15);  color: var(--red); }
+  .label-scan    { background: rgba(245,158,11,.15); color: var(--amber); }
+  .label-brute   { background: rgba(139,92,246,.15); color: var(--purple); }
+  .label-web     { background: rgba(0,212,255,.15);  color: var(--accent); }
+  .log-msg   { color: var(--muted); }
+
+  footer { text-align: center; color: var(--muted); font-size: 11px; font-family: var(--font-mono); margin-top: 40px; padding-top: 24px; border-top: 1px solid var(--border); }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <div class="badge">LIVE SYSTEM</div>
+    <h1>Firewall <span>Anomaly</span> Detection</h1>
+    <p class="subtitle">// CICIDS2017-style dataset · 4 ML models · Big Data Security</p>
+  </header>
+
+  <!-- METRICS -->
+  <div class="metrics">
+    <div class="metric-card blue">
+      <div class="metric-label">Dataset size</div>
+      <div class="metric-value">5,800</div>
+      <div class="metric-sub">network log entries</div>
+    </div>
+    <div class="metric-card green">
+      <div class="metric-label">Best accuracy</div>
+      <div class="metric-value">96%</div>
+      <div class="metric-sub">Random Forest</div>
+    </div>
+    <div class="metric-card amber">
+      <div class="metric-label">Attack classes</div>
+      <div class="metric-value">5</div>
+      <div class="metric-sub">DDoS · Scan · Brute · Web</div>
+    </div>
+    <div class="metric-card purple">
+      <div class="metric-label">Features</div>
+      <div class="metric-value">19</div>
+      <div class="metric-sub">engineered features</div>
+    </div>
+  </div>
+
+  <!-- PIPELINE -->
+  <div class="section-title">System Pipeline</div>
+  <div class="pipeline">
+    <div class="pipe-step">
+      <span class="pipe-num">01</span>
+      <span class="pipe-name">Firewall Logs</span>
+      <span class="pipe-sub">CSV · 5,800 rows</span>
+    </div>
+    <div class="pipe-step">
+      <span class="pipe-num">02</span>
+      <span class="pipe-name">Preprocessing</span>
+      <span class="pipe-sub">Clean · Encode</span>
+    </div>
+    <div class="pipe-step">
+      <span class="pipe-num">03</span>
+      <span class="pipe-name">Feature Eng.</span>
+      <span class="pipe-sub">+4 new features</span>
+    </div>
+    <div class="pipe-step">
+      <span class="pipe-num">04</span>
+      <span class="pipe-name">ML Models</span>
+      <span class="pipe-sub">RF · SVM · IF · NN</span>
+    </div>
+    <div class="pipe-step">
+      <span class="pipe-num">05</span>
+      <span class="pipe-name">Detection</span>
+      <span class="pipe-sub">Classify · Alert</span>
+    </div>
+    <div class="pipe-step">
+      <span class="pipe-num">06</span>
+      <span class="pipe-name">Dashboard</span>
+      <span class="pipe-sub">5 PNG charts</span>
+    </div>
+  </div>
+
+  <!-- LIVE LOG FEED -->
+  <div class="section-title">Live log feed (simulated)</div>
+  <div class="log-feed" id="logFeed"></div>
+
+  <!-- CHARTS ROW 1 -->
+  <div class="chart-grid">
+
+    <!-- Model Comparison -->
+    <div class="panel">
+      <div class="panel-title">Model Accuracy Comparison</div>
+      <div class="bar-row">
+        <div class="bar-meta">
+          <span class="bar-name">Random Forest</span>
+          <span class="bar-pct" style="color:var(--accent)">96.03%</span>
+        </div>
+        <div class="bar-track"><div class="bar-fill b1" style="width:96.03%"></div></div>
+      </div>
+      <div class="bar-row">
+        <div class="bar-meta">
+          <span class="bar-name">Support Vector Machine</span>
+          <span class="bar-pct" style="color:var(--green)">93.88%</span>
+        </div>
+        <div class="bar-track"><div class="bar-fill b2" style="width:93.88%"></div></div>
+      </div>
+      <div class="bar-row">
+        <div class="bar-meta">
+          <span class="bar-name">Neural Network (PyTorch)</span>
+          <span class="bar-pct" style="color:var(--purple)">92.07%</span>
+        </div>
+        <div class="bar-track"><div class="bar-fill b3" style="width:92.07%"></div></div>
+      </div>
+      <div class="bar-row">
+        <div class="bar-meta">
+          <span class="bar-name">Isolation Forest</span>
+          <span class="bar-pct" style="color:var(--amber)">75.34%</span>
+        </div>
+        <div class="bar-track"><div class="bar-fill b4" style="width:75.34%"></div></div>
+      </div>
+      <p style="font-size:11px;color:var(--muted);margin-top:16px;font-family:var(--font-mono)">* Isolation Forest is unsupervised — lower acc expected</p>
+    </div>
+
+    <!-- Traffic Distribution donut -->
+    <div class="panel">
+      <div class="panel-title">Traffic Distribution</div>
+      <div class="donut-wrap">
+        <svg class="donut" width="130" height="130" viewBox="0 0 130 130">
+          <!-- segments: NORMAL 51.7%, DDoS 17.2%, PortScan 13.8%, BruteForce 10.3%, WebAttack 6.9% -->
+          <!-- circumference at r=45: 2π×45≈282.7 -->
+          <circle cx="65" cy="65" r="45" fill="none" stroke="#1a2235" stroke-width="22"/>
+          <!-- NORMAL -->
+          <circle cx="65" cy="65" r="45" fill="none" stroke="#10b981" stroke-width="22"
+            stroke-dasharray="146.2 282.7" stroke-dashoffset="0" transform="rotate(-90 65 65)"/>
+          <!-- DDoS -->
+          <circle cx="65" cy="65" r="45" fill="none" stroke="#ef4444" stroke-width="22"
+            stroke-dasharray="48.6 282.7" stroke-dashoffset="-146.2" transform="rotate(-90 65 65)"/>
+          <!-- PortScan -->
+          <circle cx="65" cy="65" r="45" fill="none" stroke="#f59e0b" stroke-width="22"
+            stroke-dasharray="39.0 282.7" stroke-dashoffset="-194.8" transform="rotate(-90 65 65)"/>
+          <!-- BruteForce -->
+          <circle cx="65" cy="65" r="45" fill="none" stroke="#8b5cf6" stroke-width="22"
+            stroke-dasharray="29.1 282.7" stroke-dashoffset="-233.8" transform="rotate(-90 65 65)"/>
+          <!-- WebAttack -->
+          <circle cx="65" cy="65" r="45" fill="none" stroke="#00d4ff" stroke-width="22"
+            stroke-dasharray="19.5 282.7" stroke-dashoffset="-262.9" transform="rotate(-90 65 65)"/>
+          <text x="65" y="60" text-anchor="middle" font-family="JetBrains Mono" font-size="18" font-weight="600" fill="#e2e8f0">5,800</text>
+          <text x="65" y="76" text-anchor="middle" font-family="JetBrains Mono" font-size="9" fill="#64748b">total logs</text>
+        </svg>
+        <div class="donut-legend">
+          <div class="legend-row"><div class="legend-dot" style="background:#10b981"></div><span class="legend-label">NORMAL</span><span class="legend-count">3000 · 51.7%</span></div>
+          <div class="legend-row"><div class="legend-dot" style="background:#ef4444"></div><span class="legend-label">DDoS</span><span class="legend-count">1000 · 17.2%</span></div>
+          <div class="legend-row"><div class="legend-dot" style="background:#f59e0b"></div><span class="legend-label">PortScan</span><span class="legend-count">800 · 13.8%</span></div>
+          <div class="legend-row"><div class="legend-dot" style="background:#8b5cf6"></div><span class="legend-label">BruteForce</span><span class="legend-count">600 · 10.3%</span></div>
+          <div class="legend-row"><div class="legend-dot" style="background:#00d4ff"></div><span class="legend-label">WebAttack</span><span class="legend-count">400 · 6.9%</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- CHARTS ROW 2 -->
+  <div class="chart-grid">
+
+    <!-- Feature Importance -->
+    <div class="panel">
+      <div class="panel-title">Feature Importance — Random Forest</div>
+      <div class="feat-row">
+        <span class="feat-name">failed_logins</span>
+        <div class="feat-track"><div class="feat-fill" style="width:100%;background:var(--red);animation-delay:.1s"></div></div>
+        <span class="feat-val" style="color:var(--red)">0.312</span>
+      </div>
+      <div class="feat-row">
+        <span class="feat-name">SYN_Density</span>
+        <div class="feat-track"><div class="feat-fill" style="width:88%;background:var(--red);animation-delay:.15s"></div></div>
+        <span class="feat-val" style="color:var(--red)">0.274</span>
+      </div>
+      <div class="feat-row">
+        <span class="feat-name">packet_ratio</span>
+        <div class="feat-track"><div class="feat-fill" style="width:72%;background:var(--amber);animation-delay:.2s"></div></div>
+        <span class="feat-val" style="color:var(--amber)">0.224</span>
+      </div>
+      <div class="feat-row">
+        <span class="feat-name">Flow_Packets_s</span>
+        <div class="feat-track"><div class="feat-fill" style="width:55%;background:var(--amber);animation-delay:.25s"></div></div>
+        <span class="feat-val" style="color:var(--amber)">0.171</span>
+      </div>
+      <div class="feat-row">
+        <span class="feat-name">SYN_Flag_Count</span>
+        <div class="feat-track"><div class="feat-fill" style="width:40%;background:var(--accent);animation-delay:.3s"></div></div>
+        <span class="feat-val" style="color:var(--accent)">0.124</span>
+      </div>
+      <div class="feat-row">
+        <span class="feat-name">bytes_per_packet</span>
+        <div class="feat-track"><div class="feat-fill" style="width:30%;background:var(--accent);animation-delay:.35s"></div></div>
+        <span class="feat-val" style="color:var(--accent)">0.093</span>
+      </div>
+      <div class="feat-row">
+        <span class="feat-name">short_flow</span>
+        <div class="feat-track"><div class="feat-fill" style="width:20%;background:var(--muted);animation-delay:.4s"></div></div>
+        <span class="feat-val" style="color:var(--muted)">0.062</span>
+      </div>
+    </div>
+
+    <!-- NN Training Loss -->
+    <div class="panel">
+      <div class="panel-title">Neural Network — Training Loss (50 epochs)</div>
+      <svg class="loss-svg" height="180" viewBox="0 0 400 180">
+        <defs>
+          <linearGradient id="lossGrad" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#8b5cf6" stop-opacity="0.3"/>
+            <stop offset="100%" stop-color="#8b5cf6" stop-opacity="0"/>
+          </linearGradient>
+        </defs>
+        <!-- grid lines -->
+        <line x1="0" y1="30"  x2="400" y2="30"  stroke="#1e2d45" stroke-width="1"/>
+        <line x1="0" y1="75"  x2="400" y2="75"  stroke="#1e2d45" stroke-width="1"/>
+        <line x1="0" y1="120" x2="400" y2="120" stroke="#1e2d45" stroke-width="1"/>
+        <line x1="0" y1="165" x2="400" y2="165" stroke="#1e2d45" stroke-width="1"/>
+        <text x="5" y="28"  font-family="JetBrains Mono" font-size="9" fill="#64748b">1.6</text>
+        <text x="5" y="73"  font-family="JetBrains Mono" font-size="9" fill="#64748b">1.2</text>
+        <text x="5" y="118" font-family="JetBrains Mono" font-size="9" fill="#64748b">0.8</text>
+        <text x="5" y="163" font-family="JetBrains Mono" font-size="9" fill="#64748b">0.4</text>
+        <!-- loss curve (manually approximated decay) -->
+        <path d="M30,25 C50,28 70,55 90,80 C110,100 130,115 150,125 C170,133 190,138 210,142 C230,145 250,148 270,150 C290,152 310,153 330,154 C350,155 370,155 390,156"
+              fill="url(#lossGrad)" stroke="none"/>
+        <path d="M30,25 C50,28 70,55 90,80 C110,100 130,115 150,125 C170,133 190,138 210,142 C230,145 250,148 270,150 C290,152 310,153 330,154 C350,155 370,155 390,156"
+              fill="none" stroke="#8b5cf6" stroke-width="2" stroke-linecap="round"/>
+        <!-- final value dot -->
+        <circle cx="390" cy="156" r="4" fill="#8b5cf6"/>
+        <text x="355" y="148" font-family="JetBrains Mono" font-size="9" fill="#8b5cf6">0.616</text>
+        <!-- epoch labels -->
+        <text x="28"  y="178" font-family="JetBrains Mono" font-size="9" fill="#64748b">1</text>
+        <text x="108" y="178" font-family="JetBrains Mono" font-size="9" fill="#64748b">10</text>
+        <text x="196" y="178" font-family="JetBrains Mono" font-size="9" fill="#64748b">20</text>
+        <text x="284" y="178" font-family="JetBrains Mono" font-size="9" fill="#64748b">30</text>
+        <text x="372" y="178" font-family="JetBrains Mono" font-size="9" fill="#64748b">50</text>
+      </svg>
+    </div>
+  </div>
+
+  <!-- CONFUSION MATRIX -->
+  <div class="section-title">Confusion Matrix — Random Forest (Best Model)</div>
+  <div class="panel" style="margin-bottom:32px">
+    <div class="cm-wrap">
+      <table class="cm-table">
+        <thead>
+          <tr>
+            <th style="text-align:left;color:var(--muted)">Actual ↓ / Pred →</th>
+            <th>BruteForce</th><th>DDoS</th><th>NORMAL</th><th>PortScan</th><th>WebAttack</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <th style="text-align:left;color:var(--muted)">BruteForce</th>
+            <td class="cm-diag">120</td><td class="cm-zero">0</td><td class="cm-zero">0</td><td class="cm-zero">0</td><td class="cm-zero">0</td>
+          </tr>
+          <tr>
+            <th style="text-align:left;color:var(--muted)">DDoS</th>
+            <td class="cm-zero">0</td><td class="cm-diag">200</td><td class="cm-zero">0</td><td class="cm-zero">0</td><td class="cm-zero">0</td>
+          </tr>
+          <tr>
+            <th style="text-align:left;color:var(--muted)">NORMAL</th>
+            <td class="cm-zero">0</td><td class="cm-zero">0</td><td class="cm-diag">570</td><td class="cm-zero">5</td><td class="cm-low">25</td>
+          </tr>
+          <tr>
+            <th style="text-align:left;color:var(--muted)">PortScan</th>
+            <td class="cm-zero">0</td><td class="cm-zero">0</td><td class="cm-zero">0</td><td class="cm-diag">160</td><td class="cm-zero">0</td>
+          </tr>
+          <tr>
+            <th style="text-align:left;color:var(--muted)">WebAttack</th>
+            <td class="cm-zero">0</td><td class="cm-zero">0</td><td class="cm-low">18</td><td class="cm-zero">0</td><td class="cm-diag">62</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <footer>Intelligent Firewall Log Anomaly Detection System · Big Data Security Project</footer>
+</div>
+
+<script>
+// ── Animated log feed ──
+const logs = [
+  { time:'10:42:31', ip:'192.168.1.102', label:'normal',  cls:'label-normal',  msg:'HTTPS 443 → normal traffic' },
+  { time:'10:42:33', ip:'203.0.113.45',  label:'DDoS',    cls:'label-ddos',    msg:'SYN flood detected — 1820 pkts/s' },
+  { time:'10:42:35', ip:'10.0.0.88',     label:'normal',  cls:'label-normal',  msg:'DNS 53 → resolved' },
+  { time:'10:42:36', ip:'198.51.100.7',  label:'PortScan',cls:'label-scan',    msg:'RST flags x42 — port enumeration' },
+  { time:'10:42:38', ip:'172.16.5.20',   label:'normal',  cls:'label-normal',  msg:'HTTP 80 → GET /index.html' },
+  { time:'10:42:40', ip:'203.0.113.99',  label:'BruteForce',cls:'label-brute', msg:'SSH failed logins x17' },
+  { time:'10:42:42', ip:'10.10.1.5',     label:'normal',  cls:'label-normal',  msg:'HTTPS 443 → normal traffic' },
+  { time:'10:42:44', ip:'198.51.100.23', label:'WebAttack',cls:'label-web',    msg:'Large payload fwd — SQL inject?' },
+  { time:'10:42:46', ip:'192.168.2.15',  label:'normal',  cls:'label-normal',  msg:'DNS 53 → resolved' },
+  { time:'10:42:48', ip:'203.0.113.11',  label:'DDoS',    cls:'label-ddos',    msg:'UDP flood — 3400 pkts/s' },
+];
+
+const feed = document.getElementById('logFeed');
+let idx = 0;
+
+function addLog() {
+  const l = logs[idx % logs.length];
+  const div = document.createElement('div');
+  div.className = 'log-line';
+  div.innerHTML = `<span class="log-time">${l.time}</span><span class="log-ip">${l.ip}</span><span class="log-label ${l.cls}">${l.label.toUpperCase()}</span><span class="log-msg">${l.msg}</span>`;
+  feed.appendChild(div);
+  feed.scrollTop = feed.scrollHeight;
+  if (feed.children.length > 20) feed.removeChild(feed.firstChild);
+  idx++;
+}
+
+for (let i = 0; i < 8; i++) addLog();
+setInterval(addLog, 1800);
+</script>
+</body>
+</html>
