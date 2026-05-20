@@ -10,7 +10,7 @@ from sklearn.svm import SVC
 from sklearn.metrics import accuracy_score
 
 
-# ── 1. Random Forest ────────────────────────────────────────────
+#  1. Random Forest 
 def train_random_forest(X_train, y_train):
     model = RandomForestClassifier(
         n_estimators=150,
@@ -23,7 +23,7 @@ def train_random_forest(X_train, y_train):
     return model
 
 
-# ── 2. Support Vector Machine ───────────────────────────────────
+# 2. Support Vector Machine
 def train_svm(X_train, y_train):
     model = SVC(
         kernel="rbf",
@@ -36,7 +36,7 @@ def train_svm(X_train, y_train):
     return model
 
 
-# ── 3. Isolation Forest (anomaly detection — unsupervised) ──────
+# 3. Isolation Forest (anomaly detection — unsupervised) 
 def train_isolation_forest(X_train, contamination=0.25):
     model = IsolationForest(
         n_estimators=200,
@@ -54,7 +54,7 @@ def isolation_forest_predict(model, X):
     return np.where(raw == -1, 1, 0)   # -1 → anomaly(1), 1 → normal(0)
 
 
-# ── 4. Neural Network (PyTorch) ─────────────────────────────────
+#  4. Neural Network (PyTorch) 
 class AttackClassifierNN(nn.Module):
     def __init__(self, input_dim: int, num_classes: int):
         super().__init__()

@@ -17,7 +17,7 @@ PALETTE = {
 MODEL_COLORS = ["#1976D2", "#388E3C", "#F57C00", "#7B1FA2"]
 
 
-# ── Chart 1 : EDA Dashboard ──────────────────────────────────────
+#  Chart 1 : EDA Dashboard 
 def plot_eda(df, label_col="Label", feature_cols=None, save_path="eda_dashboard.png"):
     if feature_cols is None:
         feature_cols = ["Flow_Bytes_s", "Total_Fwd_Packets",
@@ -77,7 +77,7 @@ def plot_eda(df, label_col="Label", feature_cols=None, save_path="eda_dashboard.
     print(f"   ✓ EDA dashboard saved → {save_path}")
 
 
-# ── Chart 2 : Confusion Matrices (2×2 grid) ─────────────────────
+# Chart 2 : Confusion Matrices (2×2 grid) 
 def plot_confusion_matrices(results, label_names, save_path="confusion_matrices.png"):
     n = len(results)
     fig, axes = plt.subplots(2, 2, figsize=(14, 11))
@@ -108,7 +108,7 @@ def plot_confusion_matrices(results, label_names, save_path="confusion_matrices.
     print(f"   ✓ Confusion matrices saved → {save_path}")
 
 
-# ── Chart 3 : Model Comparison Bar Chart ────────────────────────
+#  Chart 3 : Model Comparison Bar Chart 
 def plot_model_comparison(results, save_path="model_comparison.png"):
     models  = [r["model"] for r in results]
     metrics = ["accuracy", "precision", "recall", "f1"]
@@ -142,7 +142,7 @@ def plot_model_comparison(results, save_path="model_comparison.png"):
     print(f"   ✓ Model comparison saved → {save_path}")
 
 
-# ── Chart 4 : Feature Importance (RF) ───────────────────────────
+#  Chart 4 : Feature Importance (RF)
 def plot_feature_importance(rf_model, feature_names, save_path="feature_importance.png"):
     imp  = rf_model.feature_importances_
     idx  = np.argsort(imp)
@@ -178,7 +178,7 @@ def plot_feature_importance(rf_model, feature_names, save_path="feature_importan
     print(f"   ✓ Feature importance saved → {save_path}")
 
 
-# ── Chart 5 : Neural Network Training Loss ──────────────────────
+# Chart 5 : Neural Network Training Loss 
 def plot_nn_loss(losses, save_path="nn_training_loss.png"):
     fig, ax = plt.subplots(figsize=(9, 5))
     ax.plot(losses, color="#7B1FA2", linewidth=2.5, label="Training Loss")
